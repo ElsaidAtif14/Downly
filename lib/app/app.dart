@@ -125,7 +125,7 @@ class _DownlyAppState extends State<DownlyApp> {
     if (defaultTargetPlatform == TargetPlatform.android) {
       return useMobileShell;
     }
-    return defaultTargetPlatform == TargetPlatform.linux && !useMobileShell;
+    return defaultTargetPlatform == TargetPlatform.linux;
   }
 
   Route<dynamic>? _generateRoute(RouteSettings settings) {
