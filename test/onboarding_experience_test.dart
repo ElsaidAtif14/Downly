@@ -1,5 +1,6 @@
 import 'package:downly/app/app.dart';
 import 'package:downly/app/app_theme.dart';
+import 'package:downly/features/dashboard/dashboard_screen.dart';
 import 'package:downly/features/dashboard/mobile_home_screen.dart';
 import 'package:downly/features/onboarding/onboarding_flow_screen.dart';
 import 'package:downly/features/onboarding/widgets/control_visual.dart';
@@ -608,6 +609,76 @@ void main() {
           }
         }
       }
+    },
+  );
+
+  testWidgets(
+    'resizing between narrow and wide Linux layouts preserves onboarding step',
+    (tester) async {
+      useLinux();
+      setViewport(tester, const Size(390, 884));
+      final store = MemoryOnboardingStore();
+
+      await tester.pumpWidget(startupApp(store: store));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnboardingFlowScreen), findsOneWidget);
+      await advance(tester, "Let's Begin");
+      expect(find.text('One link away.'), findsOneWidget);
+      expect(find.byType(DiscoveryVisual), findsOneWidget);
+
+      var visualRect = tester.getRect(find.byType(DiscoveryVisual));
+      var headlineRect = tester.getRect(find.text('One link away.'));
+      expect(
+        headlineRect.top,
+        greaterThan(visualRect.bottom),
+        reason: 'Narrow Linux onboarding uses the single-column layout',
+      );
+
+      tester.view.physicalSize = const Size(1280, 1024);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(OnboardingFlowScreen), findsOneWidget);
+      expect(find.text('One link away.'), findsOneWidget);
+      expect(find.text('Everything you love. One place.'), findsNothing);
+      expect(store.readCount, 1);
+
+      visualRect = tester.getRect(find.byType(DiscoveryVisual));
+      headlineRect = tester.getRect(find.text('One link away.'));
+      expect(
+        headlineRect.left,
+        greaterThan(visualRect.right),
+        reason: 'Wide Linux onboarding uses the two-column layout',
+      );
+
+      tester.view.physicalSize = const Size(390, 884);
+      await tester.pumpAndSettle();
+
+      expect(find.text('One link away.'), findsOneWidget);
+      expect(store.readCount, 1);
+      visualRect = tester.getRect(find.byType(DiscoveryVisual));
+      headlineRect = tester.getRect(find.text('One link away.'));
+      expect(headlineRect.top, greaterThan(visualRect.bottom));
+
+      await advance(tester, 'Continue');
+      expect(find.text('Make it yours.'), findsOneWidget);
+      await advance(tester, 'Continue');
+      expect(find.text('Everything under control.'), findsOneWidget);
+      await advance(tester, 'Get Started');
+
+      expect(find.byType(OnboardingFlowScreen), findsNothing);
+      expect(find.byType(MobileHomeScreen), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsNothing);
+      expect(store.completed, isTrue);
+      expect(store.writeCount, 1);
+
+      tester.view.physicalSize = const Size(1280, 1024);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.byType(MobileHomeScreen), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
