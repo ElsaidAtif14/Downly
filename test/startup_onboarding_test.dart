@@ -536,11 +536,11 @@ void main() {
   });
 
   testWidgets(
-    'narrow desktop keeps mobile shell without Android startup gate',
+    'Linux narrow first launch shows Splash, onboarding, and Mobile Home',
     (tester) async {
       usePlatform(TargetPlatform.linux);
       setViewport(tester, const Size(390, 884));
-      final store = MemoryOnboardingStore();
+      final store = await preferencesStore();
 
       await tester.pumpWidget(
         startupApp(
@@ -548,12 +548,97 @@ void main() {
           splashDuration: const Duration(milliseconds: 900),
         ),
       );
-      await tester.pump();
 
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(OnboardingFlowScreen), findsNothing);
+      expect(find.byType(MobileHomeScreen), findsNothing);
+      expect(find.byType(DashboardScreen), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(OnboardingFlowScreen), findsOneWidget);
+      expect(find.text('Everything you love. One place.'), findsOneWidget);
+      expect(find.byType(MobileHomeScreen), findsNothing);
+
+      await tester.tap(find.text("Let's Begin"));
+      await tester.pumpAndSettle();
+      expect(find.text('One link away.'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Make it yours.'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Everything under control.'), findsOneWidget);
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getBool(PreferenceKeys.onboardingCompleted), isNull);
+
+      await tester.tap(find.text('Get Started'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnboardingFlowScreen), findsNothing);
       expect(find.byType(MobileHomeScreen), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsNothing);
+      expect(preferences.getBool(PreferenceKeys.onboardingCompleted), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Linux narrow Skip persists completion and opens Mobile Home', (
+    tester,
+  ) async {
+    usePlatform(TargetPlatform.linux);
+    setViewport(tester, const Size(390, 884));
+    final store = await preferencesStore();
+
+    await tester.pumpWidget(startupApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingFlowScreen), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingFlowScreen), findsNothing);
+    expect(find.byType(MobileHomeScreen), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool(PreferenceKeys.onboardingCompleted), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Linux narrow subsequent launch shows Splash then Mobile Home without onboarding',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        PreferenceKeys.onboardingCompleted: true,
+      });
+      usePlatform(TargetPlatform.linux);
+      setViewport(tester, const Size(390, 884));
+      final store = await preferencesStore();
+
+      await tester.pumpWidget(
+        startupApp(
+          store: store,
+          splashDuration: const Duration(milliseconds: 900),
+        ),
+      );
+
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(OnboardingFlowScreen), findsNothing);
+      expect(find.byType(MobileHomeScreen), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+
       expect(find.byType(SplashScreen), findsNothing);
       expect(find.byType(OnboardingFlowScreen), findsNothing);
-      expect(store.readCount, 0);
+      expect(find.byType(WelcomeScene), findsNothing);
+      expect(find.byType(MobileHomeScreen), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

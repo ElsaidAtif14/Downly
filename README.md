@@ -19,10 +19,10 @@ Downly is a Flutter media download manager interface for desktop and mobile. The
   - Linux Desktop uses the Desktop Shell at normal desktop widths.
   - Android tablets and narrow Linux windows follow the existing width-based shell behavior.
 - **Startup experience**
-  - Splash screen and four-step onboarding on Android phones and Linux Desktop.
+  - Splash screen and four-step onboarding on Android phones and Linux at any window width.
   - Skip and Get Started both persist completion using the existing `downly.onboarding.completed` preference.
   - Subsequent launches show Splash and then open the appropriate Home/Dashboard without repeating onboarding.
-  - Android tablets and narrow Linux mobile-shell windows currently bypass the startup gate.
+  - Android tablets currently bypass the startup gate.
 - **Screens and navigation**
   - Desktop: Dashboard, Media Details, Downloads, Queue, History, Playlists, and Settings.
   - Mobile: Home, Media Details, Downloads, Queue, History, and Settings.
@@ -59,7 +59,7 @@ Most screens use sample data and clearly label interactions as sample-only.
 | Platform | Status |
 | --- | --- |
 | Android phones | Primary mobile target. Mobile Shell with Splash and onboarding. |
-| Linux Desktop | Primary desktop target. Desktop Shell with Splash and onboarding. Linux release build is verified. |
+| Linux Desktop | Primary desktop target. Desktop Shell at normal widths and Mobile Shell below 600px, with Splash and onboarding regardless of width. Linux release build is verified. |
 | Android tablets | Uses the existing width-based Desktop Shell; startup gate is bypassed. |
 | Windows | Desktop Shell and window sizing are implemented and shell-tested; Splash/onboarding gate is not enabled. Not release-validated here. |
 | iOS, macOS, web | Flutter platform scaffolding exists, but these are not validated primary targets. |
@@ -85,7 +85,7 @@ test/           Widget and unit tests
 assets/images/  Splash, onboarding, and sample media artwork
 ```
 
-Startup routing is handled by `lib/app/app.dart` and `lib/features/onboarding/startup_gate.dart`. The gate receives an `enabled` flag from shell selection so that Android phones and Linux Desktop share the same splash/onboarding flow while other layouts keep their existing behavior.
+Startup routing is handled by `lib/app/app.dart` and `lib/features/onboarding/startup_gate.dart`. The gate receives an `enabled` flag: Android phones and Linux windows at every width use the splash/onboarding flow, while Android tablets and other platforms keep their existing behavior.
 
 ## Setup and Run
 
