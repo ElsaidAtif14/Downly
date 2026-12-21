@@ -50,10 +50,10 @@ Feature folders currently present: `dashboard`, `media_details`, `downloads`, `q
 - Shell breakpoint is `_mobileBreakpoint = 600.0` in `lib/app/app.dart`.
 - Android devices whose shortest side is `< 600` (phones) always use the Mobile Shell, including in landscape.
 - Otherwise, viewport width `< 600` uses the Mobile Shell; width `>= 600` uses the Desktop Shell. This means Android tablets use the Desktop Shell.
-- `StartupGate` is enabled only when:
-  - Android and the Mobile Shell is active, or
-  - Linux and the Desktop Shell is active.
-- Android tablets, narrow Linux windows (Mobile Shell), Windows, and other platforms bypass the gate by design. Splash/onboarding behavior, timeout handling (`splashDuration` default 900ms, `storageTimeout` default 2s), and storage-failure fallback in `StartupGate` must be preserved unless explicitly changed.
+- `StartupGate` is enabled when:
+  - Android and the Mobile Shell is active (Android phones), or
+  - Linux is the active platform, regardless of window width or active shell.
+- Android tablets (Desktop Shell), Windows, and other platforms bypass the gate by design. On Android phones and Linux windows at every width, the gate shows Splash and, on first launch, four-step onboarding. Splash/onboarding behavior, timeout handling (`splashDuration` default 900ms, `storageTimeout` default 2s), and storage-failure fallback in `StartupGate` must be preserved unless explicitly changed.
 - No dedicated mobile Playlists design is approved; mobile Playlists maps to Home.
 
 ## 3. Flutter and Dart Standards
@@ -154,7 +154,7 @@ Feature folders currently present: `dashboard`, `media_details`, `downloads`, `q
   flutter test
   ```
 - Run platform builds when relevant and possible (for example `flutter build linux` for desktop changes, Android build for Android changes). Report exact commands and results, including failures or skipped checks.
-- Baseline at the time of writing: 18 test files (plus `test/support/test_app.dart`) with 140 passing tests. Keep the suite green.
+- Baseline: 18 test files (plus `test/support/test_app.dart`). Keep the suite green.
 
 ## 11. Code Modification Rules
 
