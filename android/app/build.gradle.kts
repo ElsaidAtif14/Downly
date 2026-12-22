@@ -28,6 +28,16 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+    flavorDimensions += "default"
+    productFlavors {
+        create("Development") {
+            dimension = "default"
+            applicationIdSuffix = ".dev"
+        }
+        create("Production") {
+            dimension = "default"
+        }
+    }
 
     buildTypes {
         release {
