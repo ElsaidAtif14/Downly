@@ -95,17 +95,20 @@ Most screens are presentation prototypes backed by sample data and label sample-
 | Preferences | `shared_preferences` | `^2.5.6` |
 | Secure Storage Wrapper | `flutter_secure_storage` | `^11.2.0` |
 | Desktop Window Management | `window_manager` | `^0.7.2` |
+| Firebase Core | `firebase_core` | `^5.3.0` |
 | Linting | `flutter_lints` | `^6.0.0` |
 
 ## 🏗️ Architecture & Project Structure
 
 ```text
 lib/
-├── main.dart                  # Bindings, DI init, desktop window setup, runApp
+├── main.dart                  # Production entry point
+├── main_dev.dart              # Development entry point
 ├── app/
 │   ├── app.dart               # DownlyApp shell, navigation, shell selection, StartupGate
 │   └── app_theme.dart         # Material 3 Light/Dark themes from design tokens
 ├── core/
+│   ├── bootstrap/             # Web-safe conditional desktop window helper
 │   ├── di/                    # GetIt dependency registration
 │   ├── storage/               # AppPreferences, preference/secure keys, SecureStorageService
 │   ├── theme/                 # Coral/Indigo colors, spacing, typography, shadows
@@ -127,10 +130,21 @@ assets/images/                 # Splash, onboarding, and sample media artwork
 
 ### Architecture Notes
 
+- **Entry points:** `lib/main.dart` is the Production entry point. It initializes Firebase with `DefaultFirebaseOptions.currentPlatform` on Android, iOS, macOS, Windows, and Web, and skips Firebase on Linux where Firebase Core is unsupported. `lib/main_dev.dart` is the Development/testing entry point. It initializes `DevelopmentFirebaseOptions.android` on Android only and skips Firebase on all other platforms for now. Both entry points share `DownlyApp`, dependency injection, features, navigation, and theme.
 - **State management:** `StatefulWidget` with local `setState` and callbacks passed from `DownlyApp`. No Provider, Riverpod, Bloc/Cubit, GetX, or MobX layer is used.
 - **Dependency injection:** Shared dependencies are registered centrally in `lib/core/di/injection_container.dart`; `DownlyApp` accepts optional store overrides for tests.
 - **Persistence:** Feature stores depend on `AppPreferences`, not `SharedPreferences` directly. Preference keys are centralized in `PreferenceKeys`.
 - **Startup gate:** `StartupGate` handles Splash, onboarding, storage timeouts/fallbacks, and completion persistence. It is shell-independent; `DownlyApp` decides eligibility.
+- **Firebase Core status:** Firebase initialization is configuration-only; no Firebase service is connected to app features yet. Current per-platform status with `firebase_core ^5.3.0`:
+
+  | Platform | Development entry point | Production entry point |
+  | --- | --- | --- |
+  | Android | Configured (`DevelopmentFirebaseOptions.android`) | Configured (`DefaultFirebaseOptions.currentPlatform`) |
+  | iOS | Skipped | Configured in generated options; build/runtime validation pending |
+  | macOS | Skipped | Configured in generated options; build/runtime validation pending |
+  | Windows | Skipped | Configured in generated options; build/runtime validation pending |
+  | Web | Skipped | Configured in generated options; runtime validation pending |
+  | Linux | Skipped (unsupported) | Skipped (unsupported) |
 - **Download engine:** No repository, data-source, or engine layers exist yet. `DownloadStatus` is currently a presentation enum in sample data.
 - **Visual identity:** Core tokens live in `lib/core/theme/` with Coral `#D94349`, Indigo `#5865A6`, dark background `#17191F`, and dark surface `#24262E`.
 
@@ -153,12 +167,25 @@ flutter pub get
 
 ## ▶️ Run & Build
 
+### Entry Points & Android Flavors
+
+The selected entry point determines which Firebase configuration is used:
+
+| Environment | Entry point | Android flavor | Application ID |
+| --- | --- | --- | --- |
+| Development | `lib/main_dev.dart` | `Development` | `com.example.downly.dev` |
+| Production | `lib/main.dart` | `Production` | `com.example.downly` |
+
+Development initializes Firebase only on Android; Linux, Web, Windows, macOS, and iOS skip Firebase for now. Production initializes Firebase on configured supported platforms and skips Linux.
+
 ### Run
 
 ```bash
 flutter devices
-flutter run -d linux
-flutter run -d YOUR_DEVICE_ID
+flutter run -d linux -t lib/main_dev.dart
+flutter run -d linux -t lib/main.dart
+flutter run -d YOUR_DEVICE_ID --flavor Development -t lib/main_dev.dart
+flutter run -d YOUR_DEVICE_ID --flavor Production -t lib/main.dart
 ```
 
 Replace `YOUR_DEVICE_ID` with a connected Android device or emulator ID from `flutter devices`.
@@ -166,12 +193,14 @@ Replace `YOUR_DEVICE_ID` with a connected Android device or emulator ID from `fl
 ### Build
 
 ```bash
-flutter build linux
-flutter build apk
+flutter build apk --debug --flavor Development -t lib/main_dev.dart
+flutter build apk --debug --flavor Production -t lib/main.dart
+flutter build linux --debug -t lib/main_dev.dart
+flutter build web -t lib/main_dev.dart
 ```
 
 > [!NOTE]
-> Linux release builds are verified. Android release builds currently use the debug signing configuration; production signing is not configured yet.
+> Linux and Web debug builds are validated locally. Android release builds currently use the debug signing configuration; production signing is not configured yet.
 
 ## 🧪 Testing & Code Quality
 

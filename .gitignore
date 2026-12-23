@@ -44,6 +44,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Android/Gradle generated build output
+/android/build/
+
 # Widget Preview related
 .widget_preview/
 

@@ -1,28 +1,22 @@
-import 'dart:async';
-import 'dart:io';
-
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'app/app.dart';
+import 'core/bootstrap/desktop_window_stub.dart'
+    if (dart.library.io) 'core/bootstrap/desktop_window_io.dart'
+    as desktop_window;
 import 'core/di/injection_container.dart';
+import 'firebase_options_dev.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initDependencies();
 
-  if (Platform.isLinux || Platform.isWindows) {
-    final window = WindowManager.instance.getCurrent();
-    if (window == null) {
-      throw StateError(
-        'Downly desktop window is not available during startup.',
-      );
-    }
-
-    window.title = 'Downly';
-    window.minimumSize = const Size(1100, 720).toNative();
-    window.setSize(const Size(1280, 1024).toNative(), false);
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await Firebase.initializeApp(options: DevelopmentFirebaseOptions.android);
   }
 
+  await initDependencies();
+  desktop_window.configureDesktopWindow();
   runApp(const DownlyApp());
 }

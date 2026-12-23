@@ -5,7 +5,7 @@ This file defines permanent engineering standards for the Downly repository and 
 ## 1. Project Identity
 
 - Downly is a cross-platform Flutter media downloader project for desktop and mobile.
-- The repository is currently at a **UI/prototype stage**. Implemented foundations include the adaptive Desktop/Mobile shells, Splash and four-step onboarding, theme mode selection and persistence, onboarding completion persistence, centralized DI, and a secure storage wrapper.
+- The repository is currently at a **UI/prototype stage**. Implemented foundations include the adaptive Desktop/Mobile shells, Splash and four-step onboarding, theme mode selection and persistence, onboarding completion persistence, centralized DI, a secure storage wrapper, and separate Development/Production entry points with Firebase Core configuration.
 - **Not connected yet:** URL analysis, media extraction, real downloading, transfer progress, queue execution, file operations, persistent download/history/playlist data, production signing, and real Settings engine behavior.
 - Most feature screens use static sample data from `*_sample_data.dart` files. Sample data is presentation content only; never describe it as real user data, real download activity, or live telemetry.
 - Existing UI controls that are placeholders must remain clearly labeled as sample/not connected in user-facing copy. Do not add behavior that implies an engine exists.
@@ -16,9 +16,11 @@ This file defines permanent engineering standards for the Downly repository and 
 
 ```text
 lib/
-  main.dart        App entry: bindings, DI init, desktop window setup, runApp
+  main.dart        Production entry point
+  main_dev.dart    Development entry point
   app/             DownlyApp shell, navigation state, shell selection, theme
   core/
+    bootstrap/     Web-safe conditional desktop window helper
     di/            GetIt registration (injection_container.dart)
     storage/       AppPreferences, PreferenceKeys, SecureStorageService, SecureStorageKeys
     theme/         AppColors, AppSpacing/AppRadius, AppTextStyles, AppShadows
@@ -32,7 +34,9 @@ Feature folders currently present: `dashboard`, `media_details`, `downloads`, `q
 
 ### Responsibilities
 
-- **`lib/main.dart`**: initializes bindings and dependencies, configures desktop window title/minimum size (`1100x720`) and initial size (`1280x1024`) on Linux/Windows, then runs `DownlyApp`.
+- **`lib/main.dart`**: Production entry point. Ensures bindings, initializes Firebase with `DefaultFirebaseOptions.currentPlatform` on Android, iOS, macOS, Windows, and Web (skips unsupported Linux), runs `initDependencies()`, configures the desktop window on Linux/Windows, and runs `DownlyApp`.
+- **`lib/main_dev.dart`**: Development/testing entry point. Uses the same shared app, DI, and desktop window behavior; initializes `DevelopmentFirebaseOptions.android` on Android only and skips Firebase on Web, Linux, Windows, macOS, and iOS for now.
+- **`lib/core/bootstrap/`**: minimal conditional desktop-window helper isolated behind conditional imports so Web builds never import `window_manager`; preserves the `Downly` title, `1100x720` minimum size, and `1280x1024` initial size on Linux/Windows.
 - **`lib/app/`**: owns app-level state and composition. `DownlyApp` selects the Desktop or Mobile shell, holds current screen/theme state, passes callbacks to screens, and wraps the shell in `StartupGate`. `DownlyTheme` builds light/dark Material 3 themes.
 - **`lib/core/`**: cross-cutting infrastructure only. DI container, preference/secure storage wrappers, centralized preference keys, design tokens, and reusable widgets.
 - **`lib/features/`**: feature-owned screens and widgets. Where persistence contracts exist, they live in `lib/features/<feature>/data/` as an abstract interface plus implementation (currently `OnboardingStore`/`SharedPreferencesOnboardingStore` and `ThemeModeStore`/`PreferencesThemeModeStore`). Sample data lives beside screens in `*_sample_data.dart`.
@@ -41,6 +45,7 @@ Feature folders currently present: `dashboard`, `media_details`, `downloads`, `q
 
 - **State management:** `StatefulWidget` + local `setState`, with callbacks passed from `DownlyApp` for navigation/theme changes. There is no Provider, Riverpod, Bloc/Cubit, GetX, MobX, ChangeNotifier, or InheritedWidget state layer.
 - **Dependency injection:** `get_it` singleton registrations in `lib/core/di/injection_container.dart`.
+- **Entry points and Firebase configuration:** Android flavors are `Development` (`com.example.downly.dev`, run with `-t lib/main_dev.dart`) and `Production` (`com.example.downly`, run with `-t lib/main.dart`). The entry point determines the Firebase configuration; no environment defines or native flavor validation are required. Firebase Core `5.3.0` supports Android, iOS, macOS, Windows, and Web; Linux is unsupported. Production uses generated `DefaultFirebaseOptions.currentPlatform` on supported platforms and skips Linux. Development is intentionally Android-only via `DevelopmentFirebaseOptions.android` and skips Firebase elsewhere. No Firebase service is connected to app features yet.
 - **Persistence abstractions:** `AppPreferences` wraps `SharedPreferences`; `SecureStorageService` wraps `FlutterSecureStorage`; feature stores depend on `AppPreferences`, not `SharedPreferences` directly.
 - **Navigation:** `MaterialApp` with `home` and a single named route `/mobile/empty-error-states` via `onGenerateRoute`. Desktop screens switch via `DownlyApp` state; mobile uses an `IndexedStack` of visited screens with `PopScope` system-back handling for the active screen. There is no routing package or `Navigator 2.0` router.
 - **Repository / service / data-source layers:** **not present yet.** Do not claim or assume repository classes, remote data sources, download services, or an engine integration exist. When adding them, follow the existing feature-local `data/` interface + implementation convention and obtain approval for architectural decisions.
@@ -153,7 +158,7 @@ Feature folders currently present: `dashboard`, `media_details`, `downloads`, `q
   flutter analyze
   flutter test
   ```
-- Run platform builds when relevant and possible (for example `flutter build linux` for desktop changes, Android build for Android changes). Report exact commands and results, including failures or skipped checks.
+- Run platform builds when relevant and possible (for example `flutter build linux --debug -t lib/main_dev.dart` for desktop changes, and Android builds with the matching `--flavor` and `-t` entry point for Android changes). Report exact commands and results, including failures or skipped checks.
 - Baseline: 18 test files (plus `test/support/test_app.dart`). Keep the suite green.
 
 ## 11. Code Modification Rules
