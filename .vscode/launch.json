@@ -1,19 +1,33 @@
 {
-    "version": "0.2.0",
-    "configurations": [
-      {
-        "name": "Downly Development",
-        "request": "launch",
-        "type": "dart",
-        "program": "lib/main_dev.dart",
-        "args": ["--flavor", "Development", "--target", "lib/main_dev.dart" ]
-      },
-      { 
-        "name": "Downly Production",
-        "request": "launch",
-        "type": "dart",
-        "program": "lib/main_prod.dart",
-        "args": ["--flavor", "Production", "--target", "lib/main_prod.dart" ]
-      }
-    ],
-  }
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Downly Development — Android",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main_dev.dart",
+      "args": ["--flavor", "Development"]
+    },
+    {
+      "name": "Downly Production — Android",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": ["--flavor", "Production"]
+    },
+    {
+      "name": "Downly Development — Desktop",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main_dev.dart",
+      "args": []
+    },
+    {
+      "name": "Downly Production — Desktop",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": []
+    }
+  ]
+}
