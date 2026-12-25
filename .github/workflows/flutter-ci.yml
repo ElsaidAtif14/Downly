@@ -19,12 +19,18 @@ concurrency:
 
 jobs:
   quality:
-    name: Analyze and Test
+    name: Analyze, Test and Build Android
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -53,3 +59,32 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+      - name: Configure Firebase
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }} # yamllint disable-line rule:line-length
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "Firebase configuration secret is missing."
+            exit 1
+          fi
+
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" \
+            | base64 --decode > android/app/google-services.json
+
+          test -s android/app/google-services.json
+
+      - name: Build Development APK
+        run: |
+          flutter build apk \
+            --debug \
+            --flavor Development \
+            --target lib/main_dev.dart
+
+      - name: Upload Development APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: downly-development-apk
+          path: build/app/outputs/flutter-apk/app-development-debug.apk
+          if-no-files-found: error
+          retention-days: 14
