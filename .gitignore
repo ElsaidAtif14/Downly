@@ -69,3 +69,7 @@ key.properties
 local.properties
 google-services.json
 GoogleService-Info.plist
+# Fastlane generated reports
+android/fastlane/report.xml
+# Gradle local caches
+.gradle/

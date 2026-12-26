@@ -104,3 +104,103 @@ jobs:
           path: build/app/outputs/flutter-apk/app-development-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Restore Android Release Keystore
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: >-
+            ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+
+          if [ -z "$ANDROID_RELEASE_KEYSTORE_BASE64" ] \
+            || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] \
+            || [ -z "$ANDROID_KEY_ALIAS" ] \
+            || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Android release signing secrets are incomplete."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.keys/downly"
+
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" \
+            | base64 --decode > "$HOME/.keys/downly/upload-keystore.jks"
+
+          test -s "$HOME/.keys/downly/upload-keystore.jks"
+          chmod 600 "$HOME/.keys/downly/upload-keystore.jks"
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape_property(value):
+              value = value.replace("\\", "\\\\")
+              value = value.replace("\n", "\\n").replace("\r", "\\r")
+              value = value.replace("\t", "\\t")
+              value = value.replace(":", "\\:").replace("=", "\\=")
+              value = value.replace(" ", "\\ ")
+              if value.startswith(("#", "!")):
+                  value = "\\" + value
+              return value
+
+          properties = {
+              "storeFile": str(
+                  Path.home() / ".keys/downly/upload-keystore.jks"
+              ),
+              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+          }
+
+          path = Path.home() / ".keys/downly/key.properties"
+          path.write_text(
+              "".join(
+                  f"{key}={escape_property(value)}\n"
+                  for key, value in properties.items()
+              )
+          )
+          path.chmod(0o600)
+          PY
+
+      - name: Configure Firebase Service Account
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: >-
+            ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -e
+
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Firebase service account secret is missing."
+            exit 1
+          fi
+
+          SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/firebase-service-account.json"
+
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" \
+            > "$SERVICE_ACCOUNT_FILE"
+
+          python3 -m json.tool "$SERVICE_ACCOUNT_FILE" > /dev/null
+          chmod 600 "$SERVICE_ACCOUNT_FILE"
+
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$SERVICE_ACCOUNT_FILE" \
+            >> "$GITHUB_ENV"
+
+      - name: Set up Ruby
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Install Fastlane dependencies
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        working-directory: android
+        run: bundle install
+
+      - name: Distribute Development Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        working-directory: android
+        run: bundle exec fastlane android distribute_development
