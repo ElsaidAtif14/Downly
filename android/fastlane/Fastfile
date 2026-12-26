@@ -1,0 +1,75 @@
+
+default_platform(:android)
+
+PROJECT_ROOT = File.expand_path("../..", __dir__)
+
+DEVELOPMENT_FIREBASE_APP_ID =
+  "1:348659818494:android:49521c5f66d95a68e4eaaf"
+
+platform :android do
+  desc "Run Flutter tests"
+  lane :test do
+    Dir.chdir(PROJECT_ROOT) do
+      sh("flutter", "test")
+    end
+  end
+
+  desc "Build Development debug APK"
+  lane :build_development do
+    Dir.chdir(PROJECT_ROOT) do
+      sh(
+        "flutter",
+        "build",
+        "apk",
+        "--debug",
+        "--flavor", "Development",
+        "--target", "lib/main_dev.dart"
+      )
+    end
+  end
+
+  desc "Build Production debug APK"
+  lane :build_production do
+    Dir.chdir(PROJECT_ROOT) do
+      sh(
+        "flutter",
+        "build",
+        "apk",
+        "--debug",
+        "--flavor", "Production",
+        "--target", "lib/main.dart"
+      )
+    end
+  end
+
+  desc "Build Development release APK"
+  lane :build_development_release do
+    Dir.chdir(PROJECT_ROOT) do
+      sh(
+        "flutter",
+        "build",
+        "apk",
+        "--release",
+        "--flavor", "Development",
+        "--target", "lib/main_dev.dart"
+      )
+    end
+  end
+
+  desc "Build and distribute Development release to Firebase"
+  lane :distribute_development do
+    Dir.chdir(PROJECT_ROOT) do
+      build_development_release
+
+      firebase_app_distribution(
+        app: DEVELOPMENT_FIREBASE_APP_ID,
+        android_artifact_path: File.join(
+          PROJECT_ROOT,
+          "build/app/outputs/flutter-apk/app-development-release.apk"
+        ),
+        android_artifact_type: "APK",
+        release_notes: "Development release for testing."
+      )
+    end
+  end
+end
